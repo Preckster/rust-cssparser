@@ -1,3 +1,5 @@
+> **This repository is a fork of cssparser, not cssparser, and not affiliated with it.** It carries a correction for the browser in [`preck-dev/project-sisu`](https://github.com/preck-dev/project-sisu). Read [`PRECK.md`](PRECK.md) first. For cssparser itself, go to <https://github.com/servo/rust-cssparser>.
+
 rust-cssparser
 ==============
 
