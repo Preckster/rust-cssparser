@@ -306,6 +306,64 @@ fn bad_url_escape_after_whitespace() {
     assert_eq!(result, Ok(&Token::BadUrl("foo \\\\".into())));
 }
 
+/// Reads what a `style` attribute may hold: declarations and no nested rules.
+struct DeclarationsOnly;
+
+impl<'i> DeclarationParser<'i> for DeclarationsOnly {
+    type Declaration = String;
+    type Error = ();
+
+    fn parse_value(
+        &mut self,
+        name: CowRcStr<'i>,
+        input: &mut Parser<'i>,
+        _declaration_start: &ParserState,
+    ) -> Result<String, ParseError<()>> {
+        Ok(format!("{}: {}", name, input.expect_ident()?))
+    }
+}
+
+impl<'i> AtRuleParser<'i> for DeclarationsOnly {
+    type Prelude = ();
+    type AtRule = String;
+    type Error = ();
+}
+
+impl<'i> QualifiedRuleParser<'i> for DeclarationsOnly {
+    type Prelude = ();
+    type QualifiedRule = String;
+    type Error = ();
+}
+
+impl RuleBodyItemParser<'_, String, ()> for DeclarationsOnly {
+    fn parse_qualified(&self) -> bool {
+        false
+    }
+    fn parse_declarations(&self) -> bool {
+        true
+    }
+}
+
+/// A `}` that closes nothing makes what follows it invalid, up to the next semicolon.
+#[test]
+fn stray_closing_curly_bracket_in_declarations() {
+    for (css, declarations, errors) in [
+        ("}color: red", &[][..], 1),
+        ("} color: red; float: left", &["float: left"], 1),
+        ("}; float: left", &["float: left"], 1),
+        ("float: left; }color: red", &["float: left"], 1),
+        ("float: left; }", &["float: left"], 1),
+        ("float: left; color: red", &["float: left", "color: red"], 0),
+    ] {
+        let mut input = Parser::new(css);
+        let (good, bad): (Vec<_>, Vec<_>) =
+            RuleBodyParser::new(&mut input, &mut DeclarationsOnly).partition(Result::is_ok);
+        let good: Vec<String> = good.into_iter().flatten().collect();
+        assert_eq!(good, declarations, "{css}");
+        assert_eq!(bad.len(), errors, "{css}");
+    }
+}
+
 #[test]
 fn unquoted_url_escaping() {
     let token = Token::UnquotedUrl(
